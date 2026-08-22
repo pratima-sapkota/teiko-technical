@@ -1,10 +1,12 @@
 .PHONY: setup pipeline dashboard
 
+PYTHON ?= python3
+
 setup:
-	python -m pip install -r requirements.txt
+	$(PYTHON) -m pip install -r requirements.txt
 
 pipeline:
-	python -m teiko.pipeline
+	$(PYTHON) -m teiko.pipeline
 
 dashboard:
-	python -m teiko.dashboard.app
+	$(PYTHON) -m teiko.dashboard.app
