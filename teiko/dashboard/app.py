@@ -138,7 +138,8 @@ app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 def main() -> None:
     import uvicorn
 
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    # Bind all interfaces so forwarded ports work in a container (Codespaces)
+    uvicorn.run(app, host="0.0.0.0", port=8000)
 
 
 if __name__ == "__main__":
