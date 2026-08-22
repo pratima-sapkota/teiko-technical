@@ -279,7 +279,10 @@ const CONFIG = { displayModeBar: false, responsive: true };
 const get = (path) => fetch(path).then((r) => r.json());
 const fmt = (n) => Number(n).toFixed(4);
 const int = (n) => Number(n).toLocaleString();
-const label = (p) => p.replace(/_/g, " ");
+// Data values reach the DOM through innerHTML, so escape them at the boundary
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const label = (p) => esc(p).replace(/_/g, " ");
 
 function table(headers, rows) {
   const head = headers.map((h) => `<th>${h}</th>`).join("");
@@ -297,7 +300,7 @@ function tile(labelText, value, sub) {
 async function initFrequencies(meta) {
   const summary = meta.summary;
   const select = document.getElementById("sample-select");
-  select.innerHTML = meta.samples.map((x) => `<option>${x}</option>`).join("");
+  select.innerHTML = meta.samples.map((x) => `<option>${esc(x)}</option>`).join("");
   select.onchange = () => showSample(select.value, summary.populations);
   await showSample(meta.samples[0], summary.populations);
 }
@@ -426,8 +429,8 @@ async function initBaseline() {
     .map((breakdown) => {
       const rows = data.counts.filter((r) => r.breakdown === breakdown);
       const unit = rows[0].unit;
-      return `<div><h3>By ${breakdown}</h3><span class="unit">counting ${unit}</span>` +
-        table([breakdown, unit], rows.map((r) => [r.category, int(r.count)])) + `</div>`;
+      return `<div><h3>By ${breakdown}</h3><span class="unit">counting ${esc(unit)}</span>` +
+        table([breakdown, esc(unit)], rows.map((r) => [esc(r.category), int(r.count)])) + `</div>`;
     })
     .join("");
 

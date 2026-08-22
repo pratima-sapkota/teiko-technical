@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from teiko.analysis import response, subsets
@@ -77,6 +77,8 @@ def samples() -> dict:
 def sample(sample_id: str) -> dict:
     """One sample's five populations, straight from the population_frequency view."""
     rows = _query(_SAMPLE_QUERY, (sample_id,))
+    if not rows:
+        raise HTTPException(status_code=404, detail="unknown sample")
     return {
         "sample": sample_id,
         "total_count": rows[0][3],
