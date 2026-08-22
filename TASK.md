@@ -5,15 +5,12 @@ File cell-count.csv contains cell count information for various immune cell popu
 
 The file also includes sample metadata such as sample_id, indication, treatment, time_from_treatment_start, response, and gender.
 
-
-
 Your Task
 Bob Loblaw, a drug developer at Loblaw Bio, is running a clinical trial and needs your help to understand how his drug candidate affects immune cell populations. Your job is to:
 
 Design a Python program that meets Bob’s analytical needs, as outlined in Parts 1-4 below.
 
 Build an interactive dashboard to display the results from Bob's analysis.
-
 
 Part 1: Data Management
 
@@ -31,8 +28,6 @@ Requirements:
 The script must be named `load_data.py` and located in the root directory (not in subdirectories like `src/`).
  - When executed with `python load_data.py`, it should create a SQLite database file (`.db` extension) in the repository root.
 - The script should be executable directly without command-line arguments or module-style execution (`python -m`).
-
-
 Part 2: Initial Analysis - Data Overview
 
 Bob’s first question is “What is the frequency of each cell type in each sample?” To answer this, your program should display a summary table of the relative frequency of each cell population. For each sample, calculate the total number of cells by summing the counts across all five populations. Then, compute the relative frequency of each population as a percentage of the total cell count for that sample. Each row represents one population from one sample and should have the following columns:
@@ -47,7 +42,6 @@ count: cell count
 
 percentage: relative frequency in percentage
 
-
 Part 3: Statistical Analysis
 
 As the trial progresses, Bob wants to identify patterns that might predict treatment response and share those findings with his colleague, Yah D’yada. Using the data reported in the summary table, your program should provide functionality to:
@@ -57,7 +51,6 @@ Compare the differences in cell population relative frequencies of melanoma pati
 Visualize the population relative frequencies comparing responders versus non-responders using a boxplot of for each immune cell population.
 
 Report which cell populations have a significant difference in relative frequencies between responders and non-responders. Statistics are needed to support any conclusion to convince Yah of Bob’s findings. 
-
 
 Part 4 Data Subset Analysis: 
 
@@ -74,6 +67,9 @@ How many subjects were responders/non-responders
 How many subjects were males/females
 
 
+Considering Melanoma males of all sample and treatment types, what is the average number of B cells for responders at time=0? Use two decimals (XXX.XX).
+
+Answer:
 
 Submission Requirements
 Please submit your solution as a GitHub repository link.
@@ -98,3 +94,5 @@ A Makefile in the root directory. We will use this to automatically grade your s
 make setup: Installs all necessary dependencies for your project (e.g., from a requirements.txt, environment.yml, or pyproject.toml).
 make pipeline: Executes your entire data pipeline sequentially from start to finish without any manual intervention. When our grader runs this command, it should initialize the database, load the data (Part 1), and generate all required output tables and plots (Parts 2-4). (Note: You may use pure Python, bash scripts, Snakemake, or any other orchestration tool, as long as make pipeline triggers the complete execution).
 make dashboard: Starts the local server for your interactive dashboard.
+
+Link to your Github repository (publicly accessible is fine) with all relevant files
