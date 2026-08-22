@@ -4,9 +4,10 @@ Relational model, analysis pipeline and interactive dashboard for the `cell-coun
 10,500 biological samples drawn from 3,500 subjects, with counts for five immune cell populations
 per sample.
 
-The generated database (`cell-count.db`) and all six output files under `data/outputs/` are
-committed to the repository, so the results can be inspected without running anything. They are
-also fully regenerable — `make pipeline` rebuilds every one of them from `cell-count.csv`.
+The database (`cell-count.db`) and the files under `data/outputs/` are build artifacts rather
+than checked-in files — `.gitignore` excludes them so the repository holds only source and the
+input CSV. `make pipeline` regenerates every one of them from `cell-count.csv` in a single
+command, and the results of that run are reproduced in the sections below.
 
 ---
 
@@ -42,8 +43,8 @@ The dashboard is not deployed to a public host; it is served locally by `make da
 starts, the Ports tab exposes a forwarded `https://…-8000.app.github.dev` URL that opens the same
 page in the browser.
 
-The dashboard reads `cell-count.db`, which ships in the repository, so it works immediately after
-`make setup` without running the pipeline first.
+The dashboard reads `cell-count.db`, so run `make pipeline` (or at minimum
+`python load_data.py`) before `make dashboard` on a fresh clone.
 
 ### Generated outputs
 
@@ -56,6 +57,7 @@ The dashboard reads `cell-count.db`, which ships in the repository, so it works 
 | `data/outputs/response_boxplot.html` | 3 | Responder vs non-responder boxplot |
 | `data/outputs/baseline_cohort.csv` | 4 | 656 baseline melanoma/miraclib PBMC samples |
 | `data/outputs/baseline_counts.csv` | 4 | Project, response and sex breakdowns |
+| `data/outputs/baseline_male_responder_b_cell.csv` | 4 | Average B cell count for melanoma male responders at baseline |
 
 ---
 
@@ -327,6 +329,34 @@ to coincide in this cohort because baseline is one-sample-per-subject, but the q
 being true. `baseline_counts.csv` carries the `unit` column explicitly so the output is
 self-documenting.
 
+### Average B cells for melanoma male responders at baseline
+
+> Considering melanoma males of all sample and treatment types, what is the average number of
+> B cells for responders at time = 0?
+
+**Answer: 10206.15**
+
+This is a wider cohort than the breakdowns above, and deliberately so. The question says *all
+sample and treatment types*, so the PBMC and miraclib filters are dropped and only condition, sex,
+response and timepoint are constrained:
+
+```sql
+SELECT AVG(cc.count)
+FROM cell_count cc
+JOIN sample s ON s.sample_id = cc.sample_id
+JOIN subject su ON su.subject_id = s.subject_id
+WHERE cc.population = 'b_cell'
+  AND su.condition = 'melanoma'
+  AND su.sex = 'M'
+  AND su.response = 'yes'
+  AND s.time_from_treatment_start = 0;
+```
+
+The result covers 485 samples from 485 subjects, spanning both sample types (PBMC and WB) and both
+treatments (miraclib and phauximab) — confirming the wider filter is doing what the wording asks.
+Written to `data/outputs/baseline_male_responder_b_cell.csv` and shown in the dashboard's Part 4
+section.
+
 ---
 
 ## Dashboard
@@ -338,7 +368,7 @@ FastAPI serving JSON to a static page, started by `make dashboard` on `http://lo
 | `/api/samples` | Sample list for the Part 2 selector, plus cohort-level summary statistics |
 | `/api/samples/{id}` | One sample's five populations from the `population_frequency` view |
 | `/api/response` | Part 3 statistics and the per-subject values behind the boxplot |
-| `/api/baseline` | Part 4 cohort totals and breakdowns |
+| `/api/baseline` | Part 4 cohort totals, breakdowns, and the baseline B cell average |
 
 Three implementation choices worth noting:
 

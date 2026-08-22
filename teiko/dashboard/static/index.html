@@ -245,6 +245,7 @@
     <div class="card">
       <div class="grid-3" id="baseline-tables"></div>
     </div>
+    <div class="card" id="baseline-b-cell"></div>
   </section>
 
 </div>
@@ -433,6 +434,17 @@ async function initBaseline() {
         table([breakdown, esc(unit)], rows.map((r) => [esc(r.category), int(r.count)])) + `</div>`;
     })
     .join("");
+
+  const b = data.b_cell_average;
+  document.getElementById("baseline-b-cell").innerHTML =
+    `<h3>Average B cells &mdash; melanoma male responders at baseline</h3>` +
+    `<span class="unit">all sample types and treatments</span>` +
+    `<p class="note">A wider cohort than the breakdowns above: the PBMC and miraclib ` +
+    `filters are dropped, so both sample types and both treatments contribute. ` +
+    `${int(b.n_samples)} samples from ${int(b.n_subjects)} subjects.</p>` +
+    `<div class="tiles"><div class="tile"><div class="label">Average B cell count</div>` +
+    `<div class="value">${esc(Number(b.average_b_cell_count).toFixed(2))}</div>` +
+    `<div class="sub">responders, time = 0</div></div></div>`;
 
   return data;
 }

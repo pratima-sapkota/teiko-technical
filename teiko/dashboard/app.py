@@ -129,6 +129,7 @@ def baseline() -> dict:
         "n_samples": len(cohort_rows),
         "n_subjects": len({row["subject"] for row in cohort_rows}),
         "counts": subsets.counts(),
+        "b_cell_average": subsets.male_responder_b_cell_average(),
     }
 
 

@@ -39,7 +39,7 @@ def main() -> None:
     for path in (response.STATS_PATH, response.FREQUENCY_PATH, response.BOXPLOT_PATH):
         print(f"  wrote {path.relative_to(ROOT)}")
 
-    count_rows = subsets.export()
+    count_rows, b_cell = subsets.export()
     cohort_rows = subsets.cohort()
     n_subjects = len({row["subject"] for row in cohort_rows})
     print(
@@ -51,7 +51,12 @@ def main() -> None:
         unit = rows[0]["unit"]
         summary = ", ".join(f"{row['category']} {row['count']}" for row in rows)
         print(f"  {breakdown} ({unit}): {summary}")
-    for path in (subsets.COHORT_PATH, subsets.COUNTS_PATH):
+    print(
+        f"  melanoma males, responders, time 0, all sample and treatment types: "
+        f"average b_cell = {b_cell['average_b_cell_count']:.2f} "
+        f"({b_cell['n_samples']} samples from {b_cell['n_subjects']} subjects)"
+    )
+    for path in (subsets.COHORT_PATH, subsets.COUNTS_PATH, subsets.B_CELL_PATH):
         print(f"  wrote {path.relative_to(ROOT)}")
 
 

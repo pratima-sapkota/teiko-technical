@@ -1,6 +1,6 @@
 .PHONY: setup pipeline dashboard
 
-PYTHON ?= python
+PYTHON ?= python3
 
 setup:
 	$(PYTHON) -m pip install -r requirements.txt
