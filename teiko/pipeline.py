@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from teiko.analysis import frequency
+from teiko.analysis import frequency, response
 from teiko.db.loader import DB_PATH, ROOT, load
 
 
@@ -14,6 +14,30 @@ def main() -> None:
 
     n_rows = frequency.export()
     print(f"Part 2: wrote {frequency.OUTPUT_PATH.relative_to(ROOT)} ({n_rows:,} rows)")
+
+    results = response.export()
+    n_responder = results[0]["n_responder"]
+    n_non_responder = results[0]["n_non_responder"]
+    print(
+        f"Part 3: melanoma / miraclib / PBMC, {n_responder} responders vs "
+        f"{n_non_responder} non-responders"
+    )
+    print("  Mann-Whitney U on subject means (timepoints 0/7/14 averaged), BH-corrected")
+    for result in results:
+        flag = " *" if result["significant"] else ""
+        print(
+            f"  {result['population']:<12} "
+            f"median {result['median_responder']:>7.3f} vs "
+            f"{result['median_non_responder']:>7.3f}  "
+            f"p={result['p_value']:.4f}  q={result['p_value_adjusted']:.4f}{flag}"
+        )
+    significant = [r["population"] for r in results if r["significant"]]
+    print(
+        f"  Significant at q<{response.ALPHA}: "
+        f"{', '.join(significant) if significant else 'none'}"
+    )
+    for path in (response.STATS_PATH, response.FREQUENCY_PATH, response.BOXPLOT_PATH):
+        print(f"  wrote {path.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
