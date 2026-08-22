@@ -136,10 +136,14 @@ app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
 
 def main() -> None:
+    import os
+
     import uvicorn
 
-    # Bind all interfaces so forwarded ports work in a container (Codespaces)
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # Loopback locally; all interfaces in a container, where the forwarded port
+    # is proxied from outside the process and 127.0.0.1 would be unreachable.
+    host = "0.0.0.0" if os.environ.get("CODESPACES") else "127.0.0.1"
+    uvicorn.run(app, host=host, port=8000)
 
 
 if __name__ == "__main__":
