@@ -7,4 +7,4 @@ pipeline:
 	python -m teiko.pipeline
 
 dashboard:
-	@echo "Not implemented yet"
+	python -m teiko.dashboard.app

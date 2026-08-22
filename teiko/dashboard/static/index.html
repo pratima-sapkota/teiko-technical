@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cell population dashboard</title>
+<script src="plotly.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page:           #f4f6f8;
+    --surface:        #ffffff;
+    --text-primary:   #0f1b2a;
+    --text-secondary: #4a5a6b;
+    --text-muted:     #788596;
+    --hairline:       #e3e8ee;
+    --grid:           #eef2f6;
+    --accent:         #0f4c81;
+    --series-1:       #2a78d6;
+    --series-2:       #eb6834;
+    --neutral-mark:   #b8c2cc;
+    --good:           #0ca30c;
+    --radius:         10px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px 72px; }
+
+  header.masthead {
+    background: var(--accent);
+    color: #fff;
+    padding: 32px 0 28px;
+    margin-bottom: 28px;
+  }
+  header.masthead .wrap { padding-bottom: 0; }
+  header.masthead h1 {
+    margin: 0;
+    font-size: 25px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  header.masthead p {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: rgba(255,255,255,0.82);
+  }
+
+  /* Stat tiles: proportional figures, tabular reserved for aligned columns */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin-bottom: 34px;
+  }
+  .tile {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .tile .label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .tile .value {
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.15;
+    margin-top: 4px;
+    letter-spacing: -0.02em;
+  }
+  .tile .sub { font-size: 12.5px; color: var(--text-secondary); }
+
+  section { margin-bottom: 40px; }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+  .section-head .num {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--series-1);
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .note {
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    margin: 0 0 16px;
+    max-width: 76ch;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+  }
+  .card + .card { margin-top: 16px; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .controls label { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+  select {
+    padding: 7px 10px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 7px;
+    min-width: 190px;
+  }
+  select:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td {
+    padding: 9px 12px;
+    text-align: right;
+    border-bottom: 1px solid var(--grid);
+    font-variant-numeric: tabular-nums;
+  }
+  th:first-child, td:first-child { text-align: left; font-variant-numeric: normal; }
+  thead th {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--hairline);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+
+  .pill {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: var(--grid);
+    color: var(--text-secondary);
+  }
+
+  .verdict {
+    border-left: 3px solid var(--series-1);
+    background: #f7fafd;
+    padding: 12px 16px;
+    border-radius: 0 7px 7px 0;
+    font-size: 13.5px;
+    color: var(--text-primary);
+    margin-bottom: 18px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 16px;
+  }
+  .grid-3 h3 {
+    margin: 0 0 2px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .unit {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  .chart { width: 100%; }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wrap">
+    <h1>Immune cell population analysis</h1>
+    <p>miraclib clinical trial &middot; Loblaw Bio</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="tiles" id="tiles"></div>
+
+  <section>
+    <div class="section-head"><span class="num">PART 2</span><h2>Relative frequencies per sample</h2></div>
+    <p class="note">Every frequency on this page is read from the <code>population_frequency</code>
+      database view, which owns the percentage definition. Select a sample to see its five
+      populations against the cohort mean.</p>
+    <div class="card">
+      <div class="controls">
+        <label for="sample-select">Sample</label>
+        <select id="sample-select"></select>
+        <span class="pill" id="sample-total"></span>
+      </div>
+      <div class="chart" id="sample-chart"></div>
+      <div id="sample-table"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><span class="num">PART 3</span><h2>Responder vs non-responder</h2></div>
+    <p class="note" id="response-note"></p>
+    <div class="card">
+      <div class="verdict" id="response-verdict"></div>
+      <div class="chart" id="response-boxplot"></div>
+      <div id="response-table"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><span class="num">PART 4</span><h2>Baseline subsets</h2></div>
+    <p class="note" id="baseline-note"></p>
+    <div class="card">
+      <div class="grid-3" id="baseline-tables"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const COLORS = {
+  series1: "#2a78d6",
+  series2: "#eb6834",
+  neutral: "#b8c2cc",
+  grid: "#eef2f6",
+  axis: "#c3ccd6",
+  muted: "#788596",
+  ink: "#0f1b2a",
+};
+
+const FONT = { family: 'system-ui, -apple-system, "Segoe UI", sans-serif', size: 12, color: COLORS.muted };
+
+// Shared chart chrome: recessive hairline grid, no chart-level title (the card heading names it)
+const LAYOUT = {
+  paper_bgcolor: "#ffffff",
+  plot_bgcolor: "#ffffff",
+  font: FONT,
+  margin: { t: 16, r: 16, b: 48, l: 56 },
+  xaxis: { gridcolor: COLORS.grid, linecolor: COLORS.axis, zeroline: false, tickfont: FONT },
+  yaxis: { gridcolor: COLORS.grid, linecolor: COLORS.axis, zeroline: false, tickfont: FONT },
+  legend: { orientation: "h", y: -0.18, x: 0, font: { ...FONT, size: 12 } },
+  hoverlabel: { bgcolor: "#ffffff", bordercolor: "#e3e8ee", font: { ...FONT, color: COLORS.ink } },
+};
+
+const CONFIG = { displayModeBar: false, responsive: true };
+
+const get = (path) => fetch(path).then((r) => r.json());
+const fmt = (n) => Number(n).toFixed(4);
+const int = (n) => Number(n).toLocaleString();
+const label = (p) => p.replace(/_/g, " ");
+
+function table(headers, rows) {
+  const head = headers.map((h) => `<th>${h}</th>`).join("");
+  const body = rows
+    .map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join("")}</tr>`)
+    .join("");
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function tile(labelText, value, sub) {
+  return `<div class="tile"><div class="label">${labelText}</div>` +
+    `<div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+}
+
+async function initFrequencies(meta) {
+  const summary = meta.summary;
+  const select = document.getElementById("sample-select");
+  select.innerHTML = meta.samples.map((x) => `<option>${x}</option>`).join("");
+  select.onchange = () => showSample(select.value, summary.populations);
+  await showSample(meta.samples[0], summary.populations);
+}
+
+async function showSample(sampleId, cohortMeans) {
+  const data = await get(`/api/samples/${sampleId}`);
+  const populations = data.rows.map((r) => label(r.population));
+
+  document.getElementById("sample-total").textContent =
+    `total count ${int(data.total_count)}`;
+
+  Plotly.newPlot("sample-chart", [
+    {
+      x: populations,
+      y: data.rows.map((r) => r.percentage),
+      type: "bar",
+      name: sampleId,
+      marker: { color: COLORS.series1 },
+      hovertemplate: "%{x}<br>%{y:.4f}%<extra>" + sampleId + "</extra>",
+    },
+    {
+      x: populations,
+      y: cohortMeans.map((p) => p.mean),
+      type: "bar",
+      name: "Cohort mean (all samples)",
+      marker: { color: COLORS.neutral },
+      hovertemplate: "%{x}<br>%{y:.4f}%<extra>Cohort mean</extra>",
+    },
+  ], {
+    ...LAYOUT,
+    height: 320,
+    barmode: "group",
+    bargap: 0.58,
+    bargroupgap: 0.18,
+    yaxis: {
+      ...LAYOUT.yaxis,
+      title: { text: "Relative frequency (%)", font: FONT },
+      rangemode: "tozero",
+      automargin: true,
+    },
+  }, CONFIG);
+
+  document.getElementById("sample-table").innerHTML = table(
+    ["Population", "Count", "Total count", "Percentage"],
+    data.rows.map((r) => [
+      label(r.population),
+      int(r.count),
+      int(data.total_count),
+      fmt(r.percentage) + "%",
+    ])
+  );
+}
+
+async function initResponse() {
+  const data = await get("/api/response");
+  const significant = data.statistics.filter((r) => r.significant);
+  const best = data.statistics.reduce((a, b) => (a.p_value_adjusted <= b.p_value_adjusted ? a : b));
+
+  document.getElementById("response-note").innerHTML =
+    `Melanoma patients on miraclib, PBMC samples only: ${data.n_responder} responder subjects ` +
+    `vs ${data.n_non_responder} non-responders. <strong>The unit of analysis is the subject.</strong> ` +
+    `Each subject's three timepoints (t = 0, 7, 14) are averaged into a single value before ` +
+    `testing, because Mann-Whitney U assumes independent observations and three samples from ` +
+    `one patient are repeated measures. Every point below is one subject, not one sample.`;
+
+  document.getElementById("response-verdict").innerHTML = significant.length
+    ? `<strong>Result:</strong> ${significant.map((r) => label(r.population)).join(", ")} ` +
+      `significant at q &lt; ${data.alpha} after Benjamini-Hochberg correction.`
+    : `<strong>Result: no population differs significantly</strong> between responders and ` +
+      `non-responders at q &lt; ${data.alpha} after Benjamini-Hochberg correction across the ` +
+      `five populations. The smallest adjusted p-value is ${label(best.population)} ` +
+      `(p = ${best.p_value.toFixed(4)}, q = ${best.p_value_adjusted.toFixed(4)}), which does ` +
+      `not clear the threshold.`;
+
+  const traces = ["yes", "no"].map((group, i) => {
+    const x = [], y = [];
+    for (const population of Object.keys(data.subject_values)) {
+      for (const value of data.subject_values[population][group]) {
+        x.push(label(population));
+        y.push(value);
+      }
+    }
+    return {
+      x, y,
+      type: "box",
+      name: data.labels[group],
+      marker: { color: i === 0 ? COLORS.series1 : COLORS.series2, size: 4 },
+      line: { width: 1.5 },
+      boxpoints: "outliers",
+      hovertemplate: "%{y:.4f}%<extra>" + data.labels[group] + "</extra>",
+    };
+  });
+
+  Plotly.newPlot("response-boxplot", traces, {
+    ...LAYOUT,
+    height: 380,
+    boxmode: "group",
+    yaxis: { ...LAYOUT.yaxis, title: { text: "Subject mean frequency (%)", font: FONT } },
+  }, CONFIG);
+
+  document.getElementById("response-table").innerHTML = table(
+    ["Population", "Median responder", "Median non-responder", "Difference", "p", "q (BH)", "Significant"],
+    data.statistics.map((r) => [
+      label(r.population),
+      fmt(r.median_responder) + "%",
+      fmt(r.median_non_responder) + "%",
+      (r.median_difference > 0 ? "+" : "") + fmt(r.median_difference),
+      r.p_value.toFixed(4),
+      r.p_value_adjusted.toFixed(4),
+      r.significant ? "yes" : "no",
+    ])
+  );
+}
+
+async function initBaseline() {
+  const data = await get("/api/baseline");
+  document.getElementById("baseline-note").innerHTML =
+    `Melanoma patients on miraclib, PBMC samples at baseline ` +
+    `(<code>time_from_treatment_start = 0</code>): ${data.n_samples} samples from ` +
+    `${data.n_subjects} subjects. At baseline each subject contributes exactly one sample, ` +
+    `so the two totals coincide &mdash; each breakdown below is still labelled with the ` +
+    `unit it actually counts.`;
+
+  const breakdowns = ["project", "response", "sex"];
+  document.getElementById("baseline-tables").innerHTML = breakdowns
+    .map((breakdown) => {
+      const rows = data.counts.filter((r) => r.breakdown === breakdown);
+      const unit = rows[0].unit;
+      return `<div><h3>By ${breakdown}</h3><span class="unit">counting ${unit}</span>` +
+        table([breakdown, unit], rows.map((r) => [r.category, int(r.count)])) + `</div>`;
+    })
+    .join("");
+
+  return data;
+}
+
+async function init() {
+  const [meta, baseline] = await Promise.all([get("/api/samples"), initBaseline()]);
+  const stats = await get("/api/response");
+  const best = stats.statistics.reduce((a, b) => (a.p_value_adjusted <= b.p_value_adjusted ? a : b));
+
+  document.getElementById("tiles").innerHTML =
+    tile("Samples", int(meta.summary.n_samples), `${int(meta.summary.n_rows)} frequency rows`) +
+    tile("Populations", meta.populations.length, "per sample") +
+    tile("Baseline cohort", int(baseline.n_samples), `${int(baseline.n_subjects)} subjects, 1 sample each`) +
+    tile("Strongest signal", label(best.population), `q = ${best.p_value_adjusted.toFixed(4)} — not significant`);
+
+  await initFrequencies(meta);
+  await initResponse();
+}
+
+init();
+</script>
+</body>
+</html>

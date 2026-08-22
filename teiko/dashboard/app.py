@@ -1,0 +1,143 @@
+"""Local dashboard serving Parts 2, 3 and 4 over JSON to a static page."""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from teiko.analysis import response, subsets
+from teiko.db.loader import DB_PATH, POPULATIONS
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+# Populations are reported in declaration order rather than alphabetically
+_POPULATION_ORDER = f"""CASE population {
+    " ".join(f"WHEN '{p}' THEN {i}" for i, p in enumerate(POPULATIONS))
+} END"""
+
+_SAMPLES_QUERY = "SELECT DISTINCT sample FROM population_frequency ORDER BY sample"
+
+_SAMPLE_QUERY = f"""
+SELECT population, count, percentage, total_count
+FROM population_frequency
+WHERE sample = ?
+ORDER BY {_POPULATION_ORDER}
+"""
+
+# Cohort-wide context for a single sample: how its populations compare overall
+_SUMMARY_QUERY = f"""
+SELECT population,
+       ROUND(AVG(percentage), 4),
+       ROUND(MIN(percentage), 4),
+       ROUND(MAX(percentage), 4)
+FROM population_frequency
+GROUP BY population
+ORDER BY {_POPULATION_ORDER}
+"""
+
+_TOTALS_QUERY = """
+SELECT COUNT(DISTINCT sample), COUNT(*), ROUND(AVG(total_count), 1)
+FROM population_frequency
+"""
+
+app = FastAPI(title="Teiko cell population dashboard")
+
+
+def _query(sql: str, params: tuple = ()) -> list[tuple]:
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
+@app.get("/api/samples")
+def samples() -> dict:
+    """Sample identifiers for the Part 2 selector, plus cohort-level context."""
+    n_samples, n_rows, mean_total = _query(_TOTALS_QUERY)[0]
+    return {
+        "samples": [row[0] for row in _query(_SAMPLES_QUERY)],
+        "populations": list(POPULATIONS),
+        "summary": {
+            "n_samples": n_samples,
+            "n_rows": n_rows,
+            "mean_total_count": mean_total,
+            "populations": [
+                {"population": p, "mean": mean, "min": low, "max": high}
+                for p, mean, low, high in _query(_SUMMARY_QUERY)
+            ],
+        },
+    }
+
+
+@app.get("/api/samples/{sample_id}")
+def sample(sample_id: str) -> dict:
+    """One sample's five populations, straight from the population_frequency view."""
+    rows = _query(_SAMPLE_QUERY, (sample_id,))
+    return {
+        "sample": sample_id,
+        "total_count": rows[0][3],
+        "rows": [
+            {"population": p, "count": count, "percentage": percentage}
+            for p, count, percentage, _ in rows
+        ],
+    }
+
+
+@app.get("/api/response")
+def response_comparison() -> dict:
+    """Part 3 statistics plus the per-subject values behind the boxplot."""
+    results = response.compare()
+    grouped = response.subject_frequencies()
+    # scipy returns numpy scalars for the adjusted p-values; JSON needs Python types
+    statistics = [
+        {
+            **result,
+            "u_statistic": float(result["u_statistic"]),
+            "p_value_adjusted": float(result["p_value_adjusted"]),
+            "significant": bool(result["significant"]),
+        }
+        for result in results
+    ]
+    return {
+        "alpha": response.ALPHA,
+        "labels": response.GROUP_LABELS,
+        "colors": response.GROUP_COLORS,
+        "statistics": statistics,
+        "n_responder": results[0]["n_responder"],
+        "n_non_responder": results[0]["n_non_responder"],
+        "subject_values": {
+            population: {
+                group: [value for _, value in grouped[population][group]]
+                for group in ("yes", "no")
+            }
+            for population in POPULATIONS
+        },
+    }
+
+
+@app.get("/api/baseline")
+def baseline() -> dict:
+    """Part 4 breakdowns, each carrying the unit it counts."""
+    cohort_rows = subsets.cohort()
+    return {
+        "n_samples": len(cohort_rows),
+        "n_subjects": len({row["subject"] for row in cohort_rows}),
+        "counts": subsets.counts(),
+    }
+
+
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+
+
+def main() -> None:
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=8000)
+
+
+if __name__ == "__main__":
+    main()
