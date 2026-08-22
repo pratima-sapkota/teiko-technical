@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from teiko.analysis import frequency, response
+from teiko.analysis import frequency, response, subsets
 from teiko.db.loader import DB_PATH, ROOT, load
 
 
@@ -37,6 +37,21 @@ def main() -> None:
         f"{', '.join(significant) if significant else 'none'}"
     )
     for path in (response.STATS_PATH, response.FREQUENCY_PATH, response.BOXPLOT_PATH):
+        print(f"  wrote {path.relative_to(ROOT)}")
+
+    count_rows = subsets.export()
+    cohort_rows = subsets.cohort()
+    n_subjects = len({row["subject"] for row in cohort_rows})
+    print(
+        f"Part 4: melanoma / miraclib / PBMC at baseline, "
+        f"{len(cohort_rows)} samples from {n_subjects} subjects"
+    )
+    for breakdown in ("project", "response", "sex"):
+        rows = [row for row in count_rows if row["breakdown"] == breakdown]
+        unit = rows[0]["unit"]
+        summary = ", ".join(f"{row['category']} {row['count']}" for row in rows)
+        print(f"  {breakdown} ({unit}): {summary}")
+    for path in (subsets.COHORT_PATH, subsets.COUNTS_PATH):
         print(f"  wrote {path.relative_to(ROOT)}")
 
 
