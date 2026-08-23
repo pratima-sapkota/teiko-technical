@@ -17,6 +17,7 @@ whereas the strata answer different questions and are not.
 from __future__ import annotations
 
 import csv
+import math
 import sqlite3
 import statistics
 from collections import defaultdict
@@ -94,7 +95,9 @@ def subject_frequencies(
     in_stratum = STRATA[stratum]
 
     per_subject: defaultdict[tuple[str, str, str], list[float]] = defaultdict(list)
-    for population, subject_id, response, timepoint, percentage in _cohort_rows(db_path):
+    for population, subject_id, response, timepoint, percentage in _cohort_rows(
+        db_path
+    ):
         if in_stratum(timepoint):
             per_subject[(population, subject_id, response)].append(percentage)
 
@@ -121,6 +124,11 @@ def compare(db_path: Path = DB_PATH, stratum: str = "all_timepoints") -> list[di
         u_statistic, p_value = mannwhitneyu(
             responders, non_responders, alternative="two-sided"
         )
+        # A population identical across both groups leaves the tie-corrected
+        # variance at zero, so the normal approximation yields NaN. Identical
+        # distributions carry no evidence of a difference, which is p = 1.
+        if math.isnan(p_value):
+            p_value = 1.0
         median_responder = statistics.median(responders)
         median_non_responder = statistics.median(non_responders)
         results.append(
@@ -149,8 +157,9 @@ def compare_all(db_path: Path = DB_PATH) -> dict[str, list[dict]]:
     return {stratum: compare(db_path, stratum) for stratum in STRATA}
 
 
-def boxplot(db_path: Path = DB_PATH, output_path: Path = BOXPLOT_PATH) -> Path:
+def boxplot(db_path: Path = DB_PATH, output_path: Path | None = None) -> Path:
     """One panel per stratum so a post-treatment divergence is visible, not averaged away."""
+    output_path = output_path if output_path is not None else BOXPLOT_PATH
     figure = make_subplots(
         rows=1,
         cols=len(STRATA),
@@ -213,7 +222,9 @@ def export(db_path: Path = DB_PATH) -> dict[str, list[dict]]:
 
     with FREQUENCY_PATH.open("w", newline="") as fh:
         writer = csv.writer(fh)
-        writer.writerow(("stratum", "subject", "response", "population", "mean_percentage"))
+        writer.writerow(
+            ("stratum", "subject", "response", "population", "mean_percentage")
+        )
         for stratum in STRATA:
             grouped = subject_frequencies(db_path, stratum)
             for population in POPULATIONS:
