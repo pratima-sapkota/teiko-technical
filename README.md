@@ -3,6 +3,8 @@
 Relational model, analysis pipeline and interactive dashboard for `cell-count.csv`: 10,500 samples
 from 3,500 subjects, with counts for five immune cell populations per sample.
 
+Live dashboard: **https://teiko-dashboard.onrender.com/**
+
 ## Setup
 
 Requires Python >= 3.11. `.devcontainer/devcontainer.json` pins Python 3.12, so a Codespace opened
@@ -27,8 +29,11 @@ To use a specific interpreter: `make pipeline PYTHON=/path/to/python`.
 
 ### Dashboard
 
-The dashboard is served locally by `make dashboard` at **http://localhost:8000** (not deployed to a
-public host). In Codespaces, port 8000 is auto-forwarded and the Ports tab exposes the URL.
+Deployed at **https://teiko-dashboard.onrender.com/** (free Render instance, so the first request
+after an idle period takes a few seconds to wake the service).
+
+Locally it is served by `make dashboard` at **http://localhost:8000**. In Codespaces, port 8000 is
+auto-forwarded and the Ports tab exposes the URL.
 
 It reads `cell-count.db`, so run `make pipeline` before `make dashboard` on a fresh clone.
 
