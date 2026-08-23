@@ -1,0 +1,7 @@
+breakdown,unit,category,count
+project,samples,prj1,384
+project,samples,prj3,272
+response,subjects,no,325
+response,subjects,yes,331
+sex,subjects,F,312
+sex,subjects,M,344

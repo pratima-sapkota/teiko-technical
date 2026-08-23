@@ -1,2 +1,8 @@
 * text=auto
 cell-count.csv -text
+
+# Generated outputs are stored exactly as the pipeline writes them. Python's
+# csv module emits CRLF, so normalizing would leave the tree dirty after every
+# `make pipeline` run.
+data/outputs/** -text
+cell-count.db binary

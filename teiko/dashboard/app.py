@@ -144,10 +144,26 @@ def baseline() -> dict:
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
 
+def _check_database() -> None:
+    """Fail with an actionable message rather than a 500 on the first request.
+
+    sqlite3.connect creates an empty file when the path is missing, and a
+    partial run can leave one without the schema, so probe the view itself.
+    """
+    try:
+        _query("SELECT 1 FROM population_frequency LIMIT 1")
+    except sqlite3.Error:
+        raise SystemExit(
+            f"{DB_PATH.name} is missing or incomplete. Run 'make pipeline' first."
+        ) from None
+
+
 def main() -> None:
     import os
 
     import uvicorn
+
+    _check_database()
 
     # Loopback locally; all interfaces in a container, where the forwarded port
     # is proxied from outside the process and 127.0.0.1 would be unreachable.
