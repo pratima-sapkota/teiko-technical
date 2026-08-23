@@ -80,7 +80,7 @@ Among these samples, extend the query to determine:
 
 **Question:** Considering Melanoma males of all sample and treatment types, what is the average number of B cells for responders at time = 0? Use two decimals (`XXX.XX`).
 
-**Answer:**
+**Answer:** 10206.15
 
 ---
 

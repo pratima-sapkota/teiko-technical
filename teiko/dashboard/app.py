@@ -91,33 +91,41 @@ def sample(sample_id: str) -> dict:
 
 @app.get("/api/response")
 def response_comparison() -> dict:
-    """Part 3 statistics plus the per-subject values behind the boxplot."""
-    results = response.compare()
-    grouped = response.subject_frequencies()
-    # scipy returns numpy scalars for the adjusted p-values; JSON needs Python types
-    statistics = [
-        {
-            **result,
-            "u_statistic": float(result["u_statistic"]),
-            "p_value_adjusted": float(result["p_value_adjusted"]),
-            "significant": bool(result["significant"]),
+    """Part 3 statistics plus the per-subject values behind the boxplot, per stratum."""
+    by_stratum = response.compare_all()
+    first = next(iter(by_stratum.values()))[0]
+
+    strata = {}
+    for stratum, results in by_stratum.items():
+        grouped = response.subject_frequencies(stratum=stratum)
+        strata[stratum] = {
+            "label": response.STRATUM_LABELS[stratum],
+            # scipy returns numpy scalars for the adjusted p-values; JSON needs Python types
+            "statistics": [
+                {
+                    **result,
+                    "u_statistic": float(result["u_statistic"]),
+                    "p_value_adjusted": float(result["p_value_adjusted"]),
+                    "significant": bool(result["significant"]),
+                }
+                for result in results
+            ],
+            "subject_values": {
+                population: {
+                    group: [value for _, value in grouped[population][group]]
+                    for group in ("yes", "no")
+                }
+                for population in POPULATIONS
+            },
         }
-        for result in results
-    ]
+
     return {
         "alpha": response.ALPHA,
         "labels": response.GROUP_LABELS,
         "colors": response.GROUP_COLORS,
-        "statistics": statistics,
-        "n_responder": results[0]["n_responder"],
-        "n_non_responder": results[0]["n_non_responder"],
-        "subject_values": {
-            population: {
-                group: [value for _, value in grouped[population][group]]
-                for group in ("yes", "no")
-            }
-            for population in POPULATIONS
-        },
+        "n_responder": first["n_responder"],
+        "n_non_responder": first["n_non_responder"],
+        "strata": strata,
     }
 
 

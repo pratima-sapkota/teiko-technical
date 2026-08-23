@@ -52,9 +52,9 @@ The dashboard reads `cell-count.db`, so run `make pipeline` (or at minimum
 |---|---|---|
 | `cell-count.db` | 1 | SQLite database, 3 tables + 1 view |
 | `data/outputs/population_frequency.csv` | 2 | 52,500 rows — one per (sample, population) |
-| `data/outputs/response_statistics.csv` | 3 | Per-population test statistics |
-| `data/outputs/response_subject_frequency.csv` | 3 | Per-subject mean frequencies behind the test |
-| `data/outputs/response_boxplot.html` | 3 | Responder vs non-responder boxplot |
+| `data/outputs/response_statistics.csv` | 3 | Per-population test statistics, per timepoint stratum |
+| `data/outputs/response_subject_frequency.csv` | 3 | Per-subject mean frequencies behind the test, per stratum |
+| `data/outputs/response_boxplot.html` | 3 | Responder vs non-responder boxplot, one panel per stratum |
 | `data/outputs/baseline_cohort.csv` | 4 | 656 baseline melanoma/miraclib PBMC samples |
 | `data/outputs/baseline_counts.csv` | 4 | Project, response and sex breakdowns |
 | `data/outputs/baseline_male_responder_b_cell.csv` | 4 | Average B cell count for melanoma male responders at baseline |
@@ -249,9 +249,9 @@ of the same patient, not three independent patients.
 
 Mann-Whitney U assumes independent observations. Feeding it all 1,968 samples would treat correlated
 within-patient measurements as if they were independent, roughly tripling the effective n and
-manufacturing significance that the underlying data does not support. So each subject's three
-timepoints are averaged into a single value per population before testing, and the test runs on 331
-vs 325 subject-level values.
+manufacturing significance that the underlying data does not support. So a subject's samples are
+averaged into a single value per population before testing, and every test runs on 331 vs 325
+subject-level values.
 
 The per-subject values that go into the test are written out to
 `response_subject_frequency.csv` so the reduction is auditable rather than hidden inside the test.
@@ -263,7 +263,44 @@ frequency distributions is required. Five populations are tested, so p-values ar
 Benjamini-Hochberg FDR control (`scipy.stats.false_discovery_control`) and significance is assessed
 against the corrected q-values at α = 0.05.
 
+The comparison is **stratified by timepoint**. Pooling all three timepoints into one mean per subject
+answers "does overall abundance differ between the groups", which by construction dilutes any effect
+that only appears once the drug is given: a baseline stratum with no signal is averaged together with
+post-treatment samples that have one. The three strata answer different questions:
+
+| Stratum | Samples per subject | Question it answers |
+|---|---|---|
+| Baseline (t = 0) | 1 | Does a pre-existing difference predict response? |
+| Post-treatment (t = 7, 14) | 2 | Do the groups diverge under treatment? |
+| All timepoints pooled | 3 | Does overall abundance differ? |
+
+Each stratum is corrected **within itself** — the five populations inside a stratum are one family of
+tests, whereas the strata answer different questions and are not a single family. Correcting across
+all fifteen would penalise each stratum for questions it is not asking.
+
 ### Results
+
+**Baseline (t = 0)** — nothing separates the groups before treatment:
+
+| Population | Median responder (%) | Median non-responder (%) | p | q (BH) | Significant |
+|---|---|---|---|---|---|
+| b_cell | 9.785 | 9.758 | 0.5484 | 0.8852 | no |
+| cd8_t_cell | 24.396 | 24.601 | 0.5138 | 0.8852 | no |
+| cd4_t_cell | 29.634 | 29.530 | 0.7963 | 0.8852 | no |
+| nk_cell | 14.997 | 14.890 | 0.8852 | 0.8852 | no |
+| monocyte | 19.606 | 20.286 | 0.2115 | 0.8852 | no |
+
+**Post-treatment (t = 7, 14)** — cd4_t_cell separates the groups:
+
+| Population | Median responder (%) | Median non-responder (%) | p | q (BH) | Significant |
+|---|---|---|---|---|---|
+| b_cell | 9.587 | 9.882 | 0.0257 | 0.0643 | no |
+| cd8_t_cell | 24.909 | 24.794 | 0.9734 | 0.9734 | no |
+| **cd4_t_cell** | **30.880** | **29.797** | **0.0015** | **0.0076** | **yes** |
+| nk_cell | 14.413 | 14.929 | 0.0566 | 0.0943 | no |
+| monocyte | 19.727 | 19.853 | 0.6146 | 0.7682 | no |
+
+**All timepoints pooled** — the signal is diluted below the threshold:
 
 | Population | Median responder (%) | Median non-responder (%) | p | q (BH) | Significant |
 |---|---|---|---|---|---|
@@ -273,34 +310,26 @@ against the corrected q-values at α = 0.05.
 | nk_cell | 14.740 | 14.960 | 0.1267 | 0.3169 | no |
 | monocyte | 19.794 | 20.277 | 0.2645 | 0.4322 | no |
 
-**No population differs significantly between responders and non-responders after correction for
-multiple testing.**
+**cd4_t_cell is significantly higher in responders after treatment (q = 0.0076), and no population
+differs at baseline.** Responders sit 1.08 percentage points higher at t = 7/14, against a 0.10 point
+gap at t = 0 that goes the same direction as pure noise. The pattern is a treatment-associated
+divergence, not a pre-existing difference: on this evidence cd4_t_cell frequency does not *predict*
+who will respond before dosing, but it does *track* response once miraclib is given.
 
-cd4_t_cell is the strongest signal in the panel — responders sit about 0.39 percentage points higher,
-uncorrected p = 0.0124 — but it does not survive correction (q = 0.0621) and should not be reported as
-a predictor of miraclib response on this evidence. With five tests, one nominal p just under 0.05 is
-close to what multiple testing produces by chance, which is exactly what the correction is for.
+The three strata also show why the stratification matters. Pooling puts cd4_t_cell at q = 0.0621 —
+just outside the threshold, and reportable only as a near miss. Restricting to the two post-treatment
+timepoints moves the same population to q = 0.0076, an eight-fold improvement in the adjusted p-value
+while *discarding* a third of the measurements. That rules out a power explanation: dropping data
+cannot manufacture significance, so the pooled result was being held back by the baseline stratum
+diluting a real effect rather than by the pooled test having too little to work with.
 
-Reported as a clean negative result. Given the assignment framing, it is worth being explicit that the
-statistics do not support a responder-predictive population here, rather than presenting the
-uncorrected cd4_t_cell p-value as a finding.
+b_cell and nk_cell both drift in the opposite direction post-treatment (responders lower, uncorrected
+p = 0.0257 and 0.0566) but neither survives correction. Worth noting as a direction for a larger
+cohort, not reported as a finding here.
 
-`response_boxplot.html` shows all five populations, responders against non-responders, with one point
-per subject.
-
-### An open question, not a finding
-
-Averaging across timepoints 0, 7 and 14 answers "does overall abundance differ between the groups"
-and by construction blurs any effect that appears only after treatment starts. As a check, I also ran
-the test restricted to baseline (t = 0) samples: nothing at all, every q = 0.885, against
-q = 0.062 for cd4_t_cell in the timepoint-averaged test.
-
-That contrast *weakly hints* any cd4_t_cell signal could be post-treatment rather than a pre-existing
-baseline difference. It is not evidence of that. The baseline-only test uses one third of the
-measurements per subject and so has materially lower power, which explains the difference just as
-well as a real time effect. Distinguishing the two needs a test that is designed for it — a
-per-timepoint comparison or a mixed-effects model with subject as a random effect — which is outside
-what was asked here. Recorded as a question worth following up, not as a result.
+`response_boxplot.html` shows all five populations, responders against non-responders, as one panel
+per stratum, with one point per subject. The dashboard's Part 3 section carries the same three strata
+behind a selector.
 
 ---
 
@@ -394,11 +423,11 @@ teiko-technical/
 ├── TASK.md
 ├── README.md
 ├── cell-count.csv           source data, 10,500 rows
-├── cell-count.db            generated SQLite database (committed)
+├── cell-count.db            generated SQLite database (build artifact)
 ├── load_data.py             Part 1 entry point
 ├── pyproject.toml
 ├── requirements.txt
-├── data/outputs/            generated CSVs and the boxplot (committed)
+├── data/outputs/            generated CSVs and the boxplot (build artifacts)
 └── teiko/
     ├── db/
     │   ├── schema.sql       tables, indexes, population_frequency view

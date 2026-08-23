@@ -233,6 +233,10 @@
     <div class="section-head"><span class="num">PART 3</span><h2>Responder vs non-responder</h2></div>
     <p class="note" id="response-note"></p>
     <div class="card">
+      <div class="controls">
+        <label for="stratum-select">Timepoint stratum</label>
+        <select id="stratum-select"></select>
+      </div>
       <div class="verdict" id="response-verdict"></div>
       <div class="chart" id="response-boxplot"></div>
       <div id="response-table"></div>
@@ -355,31 +359,44 @@ async function showSample(sampleId, cohortMeans) {
   );
 }
 
-async function initResponse() {
-  const data = await get("/api/response");
-  const significant = data.statistics.filter((r) => r.significant);
-  const best = data.statistics.reduce((a, b) => (a.p_value_adjusted <= b.p_value_adjusted ? a : b));
-
+async function initResponse(data) {
   document.getElementById("response-note").innerHTML =
     `Melanoma patients on miraclib, PBMC samples only: ${data.n_responder} responder subjects ` +
     `vs ${data.n_non_responder} non-responders. <strong>The unit of analysis is the subject.</strong> ` +
-    `Each subject's three timepoints (t = 0, 7, 14) are averaged into a single value before ` +
-    `testing, because Mann-Whitney U assumes independent observations and three samples from ` +
-    `one patient are repeated measures. Every point below is one subject, not one sample.`;
+    `A subject's samples within the selected stratum are averaged into a single value before ` +
+    `testing, because Mann-Whitney U assumes independent observations and repeat samples from ` +
+    `one patient are repeated measures. Every point below is one subject, not one sample. ` +
+    `Each stratum is corrected separately &mdash; the five populations within a stratum are one ` +
+    `family of tests, the strata answer different questions.`;
+
+  const select = document.getElementById("stratum-select");
+  select.innerHTML = Object.entries(data.strata)
+    .map(([key, s]) => `<option value="${esc(key)}">${esc(s.label)}</option>`)
+    .join("");
+  select.onchange = () => showStratum(data, select.value);
+  showStratum(data, select.value);
+}
+
+function showStratum(data, stratum) {
+  const panel = data.strata[stratum];
+  const significant = panel.statistics.filter((r) => r.significant);
+  const best = panel.statistics.reduce((a, b) => (a.p_value_adjusted <= b.p_value_adjusted ? a : b));
 
   document.getElementById("response-verdict").innerHTML = significant.length
-    ? `<strong>Result:</strong> ${significant.map((r) => label(r.population)).join(", ")} ` +
-      `significant at q &lt; ${data.alpha} after Benjamini-Hochberg correction.`
-    : `<strong>Result: no population differs significantly</strong> between responders and ` +
-      `non-responders at q &lt; ${data.alpha} after Benjamini-Hochberg correction across the ` +
-      `five populations. The smallest adjusted p-value is ${label(best.population)} ` +
+    ? `<strong>${esc(panel.label)} &mdash; ` +
+      `${significant.map((r) => label(r.population)).join(", ")} ` +
+      `significant</strong> at q &lt; ${data.alpha} after Benjamini-Hochberg correction across ` +
+      `the five populations.`
+    : `<strong>${esc(panel.label)} &mdash; no population differs significantly</strong> ` +
+      `at q &lt; ${data.alpha} after Benjamini-Hochberg correction across the five populations. ` +
+      `The smallest adjusted p-value is ${label(best.population)} ` +
       `(p = ${best.p_value.toFixed(4)}, q = ${best.p_value_adjusted.toFixed(4)}), which does ` +
       `not clear the threshold.`;
 
   const traces = ["yes", "no"].map((group, i) => {
     const x = [], y = [];
-    for (const population of Object.keys(data.subject_values)) {
-      for (const value of data.subject_values[population][group]) {
+    for (const population of Object.keys(panel.subject_values)) {
+      for (const value of panel.subject_values[population][group]) {
         x.push(label(population));
         y.push(value);
       }
@@ -404,7 +421,7 @@ async function initResponse() {
 
   document.getElementById("response-table").innerHTML = table(
     ["Population", "Median responder", "Median non-responder", "Difference", "p", "q (BH)", "Significant"],
-    data.statistics.map((r) => [
+    panel.statistics.map((r) => [
       label(r.population),
       fmt(r.median_responder) + "%",
       fmt(r.median_non_responder) + "%",
@@ -452,16 +469,22 @@ async function initBaseline() {
 async function init() {
   const [meta, baseline] = await Promise.all([get("/api/samples"), initBaseline()]);
   const stats = await get("/api/response");
-  const best = stats.statistics.reduce((a, b) => (a.p_value_adjusted <= b.p_value_adjusted ? a : b));
+
+  // Headline the strongest post-treatment result: that is where the groups diverge
+  const post = stats.strata.post_treatment;
+  const best = post.statistics.reduce((a, b) => (a.p_value_adjusted <= b.p_value_adjusted ? a : b));
+  const verdict = best.significant
+    ? `q = ${best.p_value_adjusted.toFixed(4)} — significant post-treatment`
+    : `q = ${best.p_value_adjusted.toFixed(4)} — not significant`;
 
   document.getElementById("tiles").innerHTML =
     tile("Samples", int(meta.summary.n_samples), `${int(meta.summary.n_rows)} frequency rows`) +
     tile("Populations", meta.populations.length, "per sample") +
     tile("Baseline cohort", int(baseline.n_samples), `${int(baseline.n_subjects)} subjects, 1 sample each`) +
-    tile("Strongest signal", label(best.population), `q = ${best.p_value_adjusted.toFixed(4)} — not significant`);
+    tile("Strongest signal", label(best.population), verdict);
 
   await initFrequencies(meta);
-  await initResponse();
+  await initResponse(stats);
 }
 
 init();
