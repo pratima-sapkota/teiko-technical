@@ -245,6 +245,7 @@
 
   <section>
     <div class="section-head"><span class="num">PART 4</span><h2>Baseline subsets</h2></div>
+    <div class="tiles" id="baseline-tiles"></div>
     <p class="note" id="baseline-note"></p>
     <div class="card">
       <div class="grid-3" id="baseline-tables"></div>
@@ -435,12 +436,15 @@ function showStratum(data, stratum) {
 
 async function initBaseline() {
   const data = await get("/api/baseline");
+  document.getElementById("baseline-tiles").innerHTML =
+    tile("Baseline samples", int(data.n_samples), "melanoma + miraclib + PBMC, time = 0") +
+    tile("Baseline subjects", int(data.n_subjects), "1 sample each at baseline");
+
   document.getElementById("baseline-note").innerHTML =
     `Melanoma patients on miraclib, PBMC samples at baseline ` +
-    `(<code>time_from_treatment_start = 0</code>): ${data.n_samples} samples from ` +
-    `${data.n_subjects} subjects. At baseline each subject contributes exactly one sample, ` +
-    `so the two totals coincide &mdash; each breakdown below is still labelled with the ` +
-    `unit it actually counts.`;
+    `(<code>time_from_treatment_start = 0</code>). At baseline each subject contributes ` +
+    `exactly one sample, so the two totals above coincide &mdash; each breakdown below is ` +
+    `still labelled with the unit it actually counts.`;
 
   const breakdowns = ["project", "response", "sex"];
   document.getElementById("baseline-tables").innerHTML = breakdowns
