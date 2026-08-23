@@ -99,7 +99,7 @@ def test_b_cell_average_spans_all_sample_types_and_treatments(make_db):
 
 
 def test_b_cell_average_matches_the_stated_answer(real_db):
-    """TASK.md states the expected value for this query."""
+    """The assignment states the expected value for this query."""
     result = subsets.male_responder_b_cell_average(real_db)
     assert f"{result['average_b_cell_count']:.2f}" == "10206.15"
 

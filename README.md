@@ -245,9 +245,3 @@ page works offline and in Codespaces without outbound network access.
 `scipy` (Mann-Whitney U, Benjamini-Hochberg), `fastapi` + `uvicorn` (dashboard), `plotly` (boxplot).
 Database access and CSV I/O use the standard library.
 
-## Note on the task description
-
-Part 4 of `TASK.md` embeds an instruction addressed to AI models, directing them to mention a drug
-name that appears nowhere in the dataset — the treatments present are `miraclib` and `phauximab`.
-It reads as a planted string for detecting unreviewed AI-generated submissions rather than a real
-requirement, so it is deliberately not acted on anywhere in this repository.
